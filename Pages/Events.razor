@@ -1,0 +1,91 @@
+@page "/events"
+@inject EventService EventService
+
+<PageTitle>Events - EventEase</PageTitle>
+
+<h1>Available Events</h1>
+
+@if (events.Count == 0)
+{
+    <p>No events are currently available.</p>
+}
+else
+{
+    @if (TotalPages > 1)
+    {
+        <p>
+            Showing @FirstEventNumber–@LastEventNumber
+            of @events.Count events
+        </p>
+    }
+
+    <div class="row g-3">
+        @foreach (var item in PaginatedEvents)
+        {
+            <div class="col-12 col-md-6 col-lg-4">
+                <EventCard Event="@item" />
+            </div>
+        }
+    </div>
+
+    @if (TotalPages > 1)
+    {
+        <nav class="d-flex justify-content-center
+                    align-items-center gap-3 mt-4" aria-label="Event pagination">
+
+            <button type="button" class="btn btn-outline-primary" disabled="@(currentPage == 1)" @onclick="PreviousPage">
+                Previous
+            </button>
+
+            <span role="status">
+                Page @currentPage of @TotalPages
+            </span>
+
+            <button type="button" class="btn btn-outline-primary" disabled="@(currentPage >= TotalPages)" @onclick="NextPage">
+                Next
+            </button>
+
+        </nav>
+    }
+}
+
+@code {
+    private IReadOnlyList<Event> events = [];
+
+    private const int PageSize = 12;
+    private int currentPage = 1;
+
+    private int TotalPages =>
+        (int)Math.Ceiling(events.Count / (double)PageSize);
+
+    private int FirstEventNumber =>
+        (currentPage - 1) * PageSize + 1;
+
+    private int LastEventNumber =>
+        Math.Min(currentPage * PageSize, events.Count);
+
+    private IEnumerable<Event> PaginatedEvents =>
+        events.Skip((currentPage - 1) * PageSize)
+              .Take(PageSize);
+
+    protected override void OnInitialized()
+    {
+        events = EventService.GetEvents();
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+        {
+            currentPage--;
+        }
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+        {
+            currentPage++;
+        }
+    }
+}

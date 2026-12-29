@@ -1,0 +1,178 @@
+@page "/events/{id:int}/register"
+@inject EventService EventService
+@inject UserSessionService UserSessionService
+@inject AttendanceService AttendanceService
+
+<PageTitle>Registration - EventEase</PageTitle>
+
+@if (selectedEvent is not null)
+{
+    <h1>Event Registration</h1>
+
+    <h2>@selectedEvent.Name</h2>
+
+    @if (!submitted)
+    {
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        <EditForm Model="@registration" OnValidSubmit="@HandleSubmitAsync" novalidate>
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="name" class="form-label">
+                    Name
+                </label>
+                <InputText id="name" class="form-control" @bind-Value="registration.Name" disabled="@isSubmitting" />
+                <ValidationMessage For="@(() => registration.Name)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">
+                    Email
+                </label>
+                <InputText id="email" type="email" class="form-control" @bind-Value="registration.Email"
+                           disabled="@isSubmitting" />
+                <ValidationMessage For="@(() => registration.Email)" />
+            </div>
+
+            <button type="submit" class="btn btn-primary me-2" disabled="@isSubmitting">
+                @(isSubmitting ? "Registering..." : "Register")
+            </button>
+
+            @if (!isSubmitting)
+            {
+                <a href="@($"events/{Id}")" class="btn btn-secondary">
+                    Cancel
+                </a>
+            }
+        </EditForm>
+    }
+    else
+    {
+        <div class="alert alert-success mt-3" role="status">
+            Registration completed successfully!
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-warning" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        <a href="events" class="btn btn-primary">
+            Browse More Events
+        </a>
+    }
+}
+else
+{
+    <h1>Event not found</h1>
+
+    <p>The requested event could not be found.</p>
+
+    <a href="events" class="btn btn-secondary">
+        Back to Events
+    </a>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? selectedEvent;
+    private RegistrationModel registration = new();
+
+    private bool submitted;
+    private bool isSubmitting;
+    private string errorMessage = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (selectedEvent?.Id != Id)
+        {
+            registration = new RegistrationModel
+            {
+                Name = UserSessionService.CurrentSession.Name,
+                Email = UserSessionService.CurrentSession.Email
+            };
+
+            submitted = false;
+            errorMessage = string.Empty;
+        }
+
+        selectedEvent = EventService.GetEventById(Id);
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (isSubmitting || selectedEvent is null)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = string.Empty;
+
+        var eventId = Id;
+        var name = registration.Name.Trim();
+        var email = registration.Email.Trim();
+
+        try
+        {
+            var registered = await AttendanceService.RegisterAsync(
+                eventId,
+                new RegistrationModel
+                {
+                    Name = name,
+                    Email = email
+                });
+
+            if (!registered)
+            {
+                if (Id == eventId)
+                {
+                    errorMessage =
+                        "Unable to register. You may already be registered for this event.";
+                }
+
+                return;
+            }
+
+            if (Id == eventId)
+            {
+                submitted = true;
+            }
+
+            try
+            {
+                await UserSessionService.UpdateUserAsync(name, email);
+            }
+            catch (Microsoft.JSInterop.JSException)
+            {
+                if (Id == eventId)
+                {
+                    errorMessage =
+                        "Your registration was saved, but your session information could not be saved.";
+                }
+            }
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            if (Id == eventId)
+            {
+                errorMessage =
+                    "Unable to save your registration. Please try again.";
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

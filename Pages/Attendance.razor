@@ -1,0 +1,173 @@
+@page "/attendance"
+@inject AttendanceService AttendanceService
+@inject EventService EventService
+
+<PageTitle>Attendance - EventEase</PageTitle>
+
+<h1>Attendance Tracker</h1>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (registrations.Count == 0)
+{
+    <p>No event registrations are available.</p>
+
+    <a href="events" class="btn btn-primary">
+        Browse Events
+    </a>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-xl-4">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5">Total Registrations</h2>
+                    <p class="fs-3 mb-0">@registrations.Count</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5">Attended</h2>
+                    <p class="fs-3 mb-0 text-success">
+                        @AttendedCount
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5">Not Attended</h2>
+                    <p class="fs-3 mb-0">
+                        @(registrations.Count - AttendedCount)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle attendance-table">
+            <thead>
+                <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Registered</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var item in registrations)
+                {
+                    <tr @key="item.Id">
+                        <td data-label="Event">
+                            @GetEventName(item.EventId)
+                        </td>
+
+                        <td data-label="Name">
+                            @item.Name
+                        </td>
+
+                        <td data-label="Email">
+                            @item.Email
+                        </td>
+
+                        <td data-label="Registered">
+                            @item.RegisteredAt.ToLocalTime().ToString("dd MMM yyyy")
+                        </td>
+
+                        <td data-label="Status">
+                            @if (item.HasAttended)
+                            {
+                                <span class="badge bg-success">
+                                    Attended
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">
+                                    Not Attended
+                                </span>
+                            }
+                        </td>
+
+                        <td data-label="Action">
+                            <button type="button" class="btn btn-sm @(item.HasAttended
+                                        ? "btn-outline-secondary"
+                                        : "btn-outline-success")" disabled="@isUpdating" @onclick="() => ToggleAttendanceAsync(item)">
+                                @(item.HasAttended
+                                    ? "Undo Attendance"
+                                    : "Mark Attended")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<EventRegistration> registrations = [];
+
+    private bool isUpdating;
+    private string errorMessage = string.Empty;
+
+    private int AttendedCount =>
+        registrations.Count(r => r.HasAttended);
+
+    protected override void OnInitialized()
+    {
+        registrations = AttendanceService.GetRegistrations();
+    }
+
+    private string GetEventName(int eventId)
+    {
+        return EventService.GetEventById(eventId)?.Name
+            ?? "Event unavailable";
+    }
+
+    private async Task ToggleAttendanceAsync(EventRegistration item)
+    {
+        if (isUpdating)
+        {
+            return;
+        }
+
+        isUpdating = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            var updated = await AttendanceService.UpdateAttendanceAsync(
+                item.Id,
+                !item.HasAttended);
+
+            if (!updated)
+            {
+                errorMessage = "Registration could not be found.";
+            }
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            errorMessage = "Unable to update attendance. Please try again.";
+        }
+        finally
+        {
+            isUpdating = false;
+        }
+    }
+}

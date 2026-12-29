@@ -1,0 +1,60 @@
+.attendance-table td {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1199.98px) {
+    .attendance-table,
+    .attendance-table tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .attendance-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .attendance-table tr {
+        display: block;
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border: 1px solid #dee2e6;
+        border-radius: 0.375rem;
+    }
+
+    .attendance-table td {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        align-items: start;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+        border: none;
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .attendance-table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+    }
+
+    .attendance-table .badge {
+        justify-self: start;
+    }
+
+    .attendance-table td:last-child {
+        display: block;
+        padding-top: 1rem;
+    }
+
+    .attendance-table td:last-child::before {
+        display: none;
+    }
+
+    .attendance-table .btn {
+        width: 100%;
+    }
+}
